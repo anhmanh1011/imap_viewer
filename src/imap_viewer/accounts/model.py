@@ -25,8 +25,23 @@ def filter_accounts(accounts: list[Account], query: str) -> list[Account]:
     return [a for a in accounts if q in a.email.lower()]
 
 
+# One QIcon per status, built lazily on first use (a QPixmap needs a live
+# QGuiApplication, so we cannot build these at import time). The model's
+# DecorationRole is queried once per visible row on every repaint/scroll, so
+# reusing the icons avoids rebuilding a pixmap + painter on the UI thread.
+_ICON_CACHE: dict[str, QIcon] = {}
+
+
 def status_icon(status: str) -> QIcon:
-    """A small colored dot representing the connection status."""
+    """A small colored dot representing the connection status (cached per status)."""
+    icon = _ICON_CACHE.get(status)
+    if icon is None:
+        icon = _build_status_icon(status)
+        _ICON_CACHE[status] = icon
+    return icon
+
+
+def _build_status_icon(status: str) -> QIcon:
     pix = QPixmap(12, 12)
     pix.fill(Qt.transparent)
     painter = QPainter(pix)

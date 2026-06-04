@@ -21,6 +21,15 @@ def test_status_icon_returns_icon_for_each_status(qtbot):
         assert isinstance(status_icon(status), QIcon)
 
 
+def test_status_icon_is_cached_per_status(qtbot):
+    """Repeated calls reuse one QIcon per status (no per-row reallocation)."""
+    assert status_icon("ok") is status_icon("ok")
+
+
+def test_status_icon_distinct_per_status(qtbot):
+    assert status_icon("ok") is not status_icon("error")
+
+
 def test_model_reports_row_count_and_email(qtbot):
     model = AccountListModel([A1, A2])
     assert model.rowCount() == 2

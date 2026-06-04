@@ -81,6 +81,13 @@ def test_data_displayrole_marks_unread_and_seen(qtbot):
     assert "newest" in row0 and "older" in row1
 
 
+def test_list_uses_uniform_item_sizes(qtbot):
+    """Uniform item sizes let the view skip per-row size hints when scrolling."""
+    view = MailListView()
+    qtbot.addWidget(view)
+    assert view._list.uniformItemSizes() is True
+
+
 def test_data_returns_none_for_invalid_index(qtbot):
     model = MailListModel()
     assert model.data(QModelIndex(), Qt.DisplayRole) is None

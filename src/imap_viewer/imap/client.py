@@ -82,6 +82,9 @@ class ImapClient:
         self._account = account
         self._mailbox_factory = mailbox_factory
         self._box: Any | None = None
+        # Folder currently SELECTed on the server, so repeated ops on the same
+        # folder (list + fetch + load-more pages) skip the redundant round-trip.
+        self._current_folder: str | None = None
 
     def connect(self) -> None:
         """Open the mailbox and log in. Failures become :class:`ImapError`."""
@@ -91,11 +94,18 @@ class ImapClient:
         except Exception as exc:  # noqa: BLE001 - normalize at the boundary
             raise ImapError(safe_reason(exc)) from exc
         self._box = box
+        self._current_folder = None
 
     def _require_box(self) -> Any:
         if self._box is None:
             raise ImapError("not connected")
         return self._box
+
+    def _select(self, box: Any, folder: str) -> None:
+        """SELECT ``folder`` only if it is not already the current one."""
+        if folder != self._current_folder:
+            box.folder.set(folder)
+            self._current_folder = folder
 
     def list_folders(self) -> list[str]:
         """Folder names, INBOX first then the rest alphabetically (case-insensitive)."""
@@ -115,7 +125,7 @@ class ImapClient:
         """UIDs in ``folder`` matching ``search``, newest-first (descending)."""
         box = self._require_box()
         try:
-            box.folder.set(folder)
+            self._select(box, folder)
             uids = box.uids(criteria=_build_search(search))
         except Exception as exc:  # noqa: BLE001
             raise ImapError(safe_reason(exc)) from exc
@@ -142,7 +152,7 @@ class ImapClient:
         box = self._require_box()
         criteria = AND(uid=",".join(uids))
         try:
-            box.folder.set(folder)
+            self._select(box, folder)
             return list(
                 box.fetch(
                     criteria,
@@ -164,3 +174,4 @@ class ImapClient:
             pass
         finally:
             self._box = None
+            self._current_folder = None

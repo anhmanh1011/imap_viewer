@@ -24,12 +24,14 @@ def _uids_from_criteria(criteria) -> list[str]:
 class FakeFolder:
     def __init__(self):
         self.current = "INBOX"
+        self.set_calls = []  # records every SELECT so tests can assert no redundancy
 
     def list(self):
         return [SimpleNamespace(name="INBOX"), SimpleNamespace(name="Spam")]
 
     def set(self, name):
         self.current = name
+        self.set_calls.append(name)
 
 
 class FakeMsg:
@@ -131,6 +133,43 @@ def test_fetch_message_never_marks_seen(client, fake_box):
     msg = client.fetch_message("INBOX", "9")
     assert msg.subject == "older"
     assert all(call["mark_seen"] is False for call in fake_box.fetch_calls)
+
+
+def test_same_folder_selected_once_across_list_and_fetch(client, fake_box):
+    """list_uids + fetch_headers on the same folder must SELECT it only once."""
+    client.connect()
+    client.list_uids("INBOX")
+    client.fetch_headers("INBOX", ["10"])
+    assert fake_box.folder.set_calls == ["INBOX"]
+
+
+def test_load_more_same_folder_skips_select(client, fake_box):
+    """A follow-up fetch (load-more page) on the current folder skips re-SELECT."""
+    client.connect()
+    client.list_uids("INBOX")
+    client.fetch_headers("INBOX", ["10"])
+    fake_box.folder.set_calls.clear()
+    client.fetch_headers("INBOX", ["9"])
+    assert fake_box.folder.set_calls == []
+
+
+def test_changing_folder_issues_new_select(client, fake_box):
+    """Switching folders must issue a fresh SELECT for the new folder."""
+    client.connect()
+    client.list_uids("INBOX")
+    client.list_uids("Spam")
+    assert fake_box.folder.set_calls == ["INBOX", "Spam"]
+
+
+def test_reconnect_reselects_folder(client, fake_box):
+    """After close()+connect() the folder cache resets, forcing a new SELECT."""
+    client.connect()
+    client.list_uids("INBOX")
+    client.close()
+    fake_box.folder.set_calls.clear()
+    client.connect()
+    client.list_uids("INBOX")
+    assert fake_box.folder.set_calls == ["INBOX"]
 
 
 def test_build_search_all_when_empty():

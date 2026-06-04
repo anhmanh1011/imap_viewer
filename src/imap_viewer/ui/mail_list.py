@@ -63,6 +63,9 @@ class MailListView(QWidget):
         self._model = MailListModel()
         self._list = QListView()
         self._list.setModel(self._model)
+        # Every row renders as a single same-height line, so let the view assume
+        # a uniform row height: it skips per-row sizeHint calls while scrolling.
+        self._list.setUniformItemSizes(True)
         self._list.clicked.connect(self._on_clicked)
 
         self._reload_btn = QPushButton("⟳ Tải lại")

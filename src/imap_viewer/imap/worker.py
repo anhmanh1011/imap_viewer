@@ -16,7 +16,14 @@ class ImapWorker(QObject):
 
     def __init__(self, pool: QThreadPool | None = None) -> None:
         super().__init__()
-        self._pool = pool or QThreadPool.globalInstance()
+        if pool is None:
+            # A private, bounded pool: IMAP work is sequential per account, so a
+            # couple of threads (one in-flight op + one fire-and-forget close)
+            # is plenty. Bounding it also keeps a burst of account switches from
+            # opening dozens of concurrent sockets via the shared global pool.
+            pool = QThreadPool()
+            pool.setMaxThreadCount(2)
+        self._pool = pool
 
     def submit(self, token: int, fn: Callable[[], Any]) -> None:
         self._pool.start(_Job(token, fn, self.succeeded, self.failed))
