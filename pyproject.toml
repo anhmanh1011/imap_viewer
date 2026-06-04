@@ -1,0 +1,30 @@
+[project]
+name = "imap-viewer"
+version = "0.1.0"
+description = "Read-only multi-account IMAP viewer"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.6",
+    "imap-tools>=1.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-qt>=4.2", "pytest-cov>=4.1", "ruff>=0.1", "mypy>=1.5", "pyinstaller>=6.0"]
+
+[project.scripts]
+imap-viewer = "imap_viewer.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=imap_viewer --cov-report=term-missing"
+qt_api = "pyside6"
+
+[tool.ruff]
+line-length = 100
