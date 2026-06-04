@@ -1,0 +1,37 @@
+"""Runs blocking IMAP work off the UI thread and reports back via signals."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+
+
+class ImapWorker(QObject):
+    succeeded = Signal(int, object)  # (token, result)
+    failed = Signal(int, str)        # (token, safe message)
+
+    def __init__(self, pool: QThreadPool | None = None) -> None:
+        super().__init__()
+        self._pool = pool or QThreadPool.globalInstance()
+
+    def submit(self, token: int, fn: Callable[[], Any]) -> None:
+        self._pool.start(_Job(token, fn, self.succeeded, self.failed))
+
+
+class _Job(QRunnable):
+    def __init__(self, token, fn, succeeded, failed) -> None:
+        super().__init__()
+        self._token = token
+        self._fn = fn
+        self._succeeded = succeeded
+        self._failed = failed
+
+    def run(self) -> None:
+        try:
+            result = self._fn()
+        except Exception as exc:  # noqa: BLE001 - report safely, never crash
+            self._failed.emit(self._token, str(exc)[:200] or exc.__class__.__name__)
+            return
+        self._succeeded.emit(self._token, result)
