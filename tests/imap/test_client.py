@@ -96,6 +96,17 @@ def test_list_folders_returns_names_inbox_first(client):
     assert client.list_folders() == ["INBOX", "Spam"]
 
 
+def test_list_folders_reorders_inbox_first(client, fake_box):
+    fake_box.folder.list = lambda: [
+        SimpleNamespace(name="Spam"),
+        SimpleNamespace(name="inbox"),
+        SimpleNamespace(name="Archive"),
+    ]
+    client.connect()
+    # INBOX-equivalent (original case) first, then the rest case-insensitively sorted.
+    assert client.list_folders() == ["inbox", "Archive", "Spam"]
+
+
 def test_list_uids_is_descending(client):
     client.connect()
     assert client.list_uids("INBOX") == ["10", "9"]
