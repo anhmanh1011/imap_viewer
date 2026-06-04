@@ -90,9 +90,10 @@ def test_stale_account_result_is_dropped(setup):
     ctrl, worker = setup
     listings = []
     ctrl.listing_ready.connect(lambda hs: listings.append([h.uid for h in hs]))
-    ctrl.select_account(A1)  # token 0, generation 1
-    ctrl.select_account(A2)  # token 1, generation 2
-    worker.run_in_order([1, 0])  # newest finishes first, then the stale one
+    ctrl.select_account(A1)  # token 0 (listing), generation 1
+    # token 1 = fire-and-forget close(A1 client); token 2 = A2 listing
+    ctrl.select_account(A2)  # generation 2
+    worker.run_in_order([2, 0])  # newest (A2) finishes first, then the stale A1
     assert listings == [["3", "2"]]  # only the current (A2) listing applied
 
 
@@ -132,3 +133,64 @@ def test_open_message_emits_message(setup):
     ctrl.open_message("2")
     worker.run(1)
     assert got[0].uid == "2"
+
+
+class TrackingClient(FakeClient):
+    """FakeClient that counts close() calls so tests can assert logout."""
+    def __init__(self, account):
+        super().__init__(account)
+        self.closed = 0
+    def close(self):
+        self.closed += 1
+
+
+def _tracking_factory():
+    """Factory that records every client it builds for later inspection."""
+    created = []
+    def factory(account):
+        client = TrackingClient(account)
+        created.append(client)
+        return client
+    return factory, created
+
+
+def test_switching_account_closes_previous_client(qtbot):
+    worker = ManualWorker()
+    factory, created = _tracking_factory()
+    ctrl = MailController(client_factory=factory, worker=worker, page_size=2)
+    ctrl.select_account(A1)  # builds created[0], queues job 0 (connect/list)
+    worker.run(0)
+    ctrl.select_account(A2)  # builds created[1]; queues close(created[0]) + load job
+    first = created[0]
+    # The close() of the previous client is dispatched as a fire-and-forget job.
+    close_token = next(t for t, fn in worker.jobs.items() if t != 0)
+    # Run every queued job so the close job executes regardless of token order.
+    for token in list(worker.jobs):
+        worker.run(token)
+    assert first.closed == 1
+    assert close_token in (1, 2)
+
+
+def test_shutdown_closes_current_client(qtbot):
+    worker = ManualWorker()
+    factory, created = _tracking_factory()
+    ctrl = MailController(client_factory=factory, worker=worker, page_size=2)
+    ctrl.select_account(A1)
+    worker.run(0)
+    current = created[0]
+    ctrl.shutdown()
+    assert current.closed == 1
+    assert ctrl._client is None
+
+
+def test_open_message_stale_result_is_dropped(setup):
+    ctrl, worker = setup
+    got = []
+    ctrl.message_ready.connect(got.append)
+    ctrl.select_account(A1)  # token 0, generation 1
+    worker.run(0)
+    ctrl.open_message("2")   # queues the open-message job at the current generation
+    open_token = next(iter(worker.jobs))
+    ctrl.select_account(A2)  # bumps generation -> the open result is now stale
+    worker.run(open_token)   # run the stale open-message job
+    assert got == []         # stale message body dropped, not emitted

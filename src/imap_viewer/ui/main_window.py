@@ -63,6 +63,10 @@ class MainWindow(QMainWindow):
         c.has_more_changed.connect(self.mail_list.set_load_more_enabled)
         c.error.connect(lambda msg: self.statusBar().showMessage(f"Lỗi: {msg}", 8000))
 
+    def closeEvent(self, event):  # noqa: N802 - Qt override
+        self.controller.shutdown()
+        super().closeEvent(event)
+
     def _reset_list(self, headers: list[MessageHeader]) -> None:
         self.mail_list.list_model.reset()
         self.mail_list.list_model.append_headers(headers)

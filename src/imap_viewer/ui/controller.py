@@ -60,6 +60,11 @@ class MailController(QObject):
         self._search = None
         self._folder = "INBOX"
         self.status_changed.emit(account.email, "connecting")
+        old = self._client
+        if old is not None:
+            # Fire-and-forget the logout I/O on the worker so it never blocks
+            # the UI thread; no-op callbacks swallow any failure.
+            self._submit(old.close, lambda _: None, lambda _: None)
         self._client = self._factory(account)
         client = self._client
         page = self._page_size
@@ -132,13 +137,28 @@ class MailController(QObject):
     def open_message(self, uid: str) -> None:
         if self._client is None:
             return
+        gen = self.generation.current
         client = self._client
         folder = self._folder
 
         def work():
             return client.fetch_message(folder, uid)
 
-        self._submit(work, lambda msg: self.message_ready.emit(msg), self.error.emit)
+        def done(msg):
+            if self.generation.is_current(gen):
+                self.message_ready.emit(msg)
+
+        self._submit(work, done, self._fail_current(gen))
+
+    def shutdown(self) -> None:
+        """Close the active client best-effort at app exit (event loop stopping)."""
+        client = self._client
+        self._client = None
+        if client is not None:
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001 - best effort on shutdown
+                pass
 
     # --- internals ---------------------------------------------------------
     def _reload_listing(self) -> None:
