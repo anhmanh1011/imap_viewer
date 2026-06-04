@@ -1,3 +1,5 @@
+from PySide6.QtCore import QModelIndex, Qt
+
 from imap_viewer.imap.messages import MessageHeader
 from imap_viewer.ui.mail_list import MailListModel, MailListView, page_uids
 
@@ -44,3 +46,27 @@ def test_set_load_more_enabled_toggles_button(qtbot):
     assert view.load_more_enabled() is False
     view.set_load_more_enabled(True)
     assert view.load_more_enabled() is True
+
+
+def test_data_displayrole_marks_unread_and_seen(qtbot):
+    model = MailListModel()
+    model.append_headers([H1, H2])
+    row0 = model.data(model.index(0), Qt.DisplayRole)  # H1 unseen
+    row1 = model.data(model.index(1), Qt.DisplayRole)  # H2 seen
+    assert row0.startswith("●")
+    assert not row1.startswith("●")
+    assert "newest" in row0 and "older" in row1
+
+
+def test_data_returns_none_for_invalid_index(qtbot):
+    model = MailListModel()
+    assert model.data(QModelIndex(), Qt.DisplayRole) is None
+
+
+def test_clicking_row_emits_uid_selected(qtbot):
+    view = MailListView()
+    qtbot.addWidget(view)
+    view.list_model.append_headers([H1, H2])
+    with qtbot.waitSignal(view.uid_selected) as blocker:
+        view._on_clicked(view.list_model.index(0))
+    assert blocker.args == ["10"]
