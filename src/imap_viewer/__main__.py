@@ -26,7 +26,14 @@ def main() -> int:
     if not path:
         return 0
 
-    result = load_accounts(path)
+    try:
+        result = load_accounts(path)
+    except OSError as exc:
+        QMessageBox.critical(
+            None, "IMAP Viewer",
+            f"Không đọc được file tài khoản:\n{exc.strerror or exc}",
+        )
+        return 1
     if not result.accounts:
         QMessageBox.critical(None, "IMAP Viewer", "Không nạp được tài khoản hợp lệ nào.")
         return 1
@@ -35,7 +42,8 @@ def main() -> int:
             None, "IMAP Viewer",
             f"Đã nạp {len(result.accounts)} tài khoản. "
             f"Bỏ qua {len(result.skipped_lines)} dòng lỗi, "
-            f"{result.duplicates_removed} trùng lặp.",
+            f"{result.duplicates_removed} trùng lặp.\n\n"
+            "Lưu ý: file chứa mật khẩu dạng văn bản thuần — hãy bảo mật file này.",
         )
 
     from imap_viewer.ui.main_window import MainWindow
