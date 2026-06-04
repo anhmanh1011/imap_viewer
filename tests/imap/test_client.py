@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from imap_viewer.accounts.parser import Account
-from imap_viewer.imap.client import ImapClient, _build_search, _safe_reason
+from imap_viewer.imap.client import ImapClient, _build_search
 
 ACCOUNT = Account("a@x.com", "pw", "imap.x.com", 993, use_ssl=True)
 
@@ -136,9 +136,3 @@ def test_fetch_message_never_marks_seen(client, fake_box):
 def test_build_search_all_when_empty():
     assert _build_search(None) == "ALL"
     assert _build_search("") == "ALL"
-
-
-def test_safe_reason_is_short_single_line():
-    reason = _safe_reason(RuntimeError("bad login\nsecret-trace-line"))
-    assert reason == "bad login"
-    assert len(reason) <= 200

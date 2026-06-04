@@ -15,9 +15,9 @@ from imap_tools import AND, OR, MailBox, MailBoxStartTls
 
 from imap_viewer.accounts.parser import Account
 from imap_viewer.imap.messages import Message, MessageHeader
+from imap_viewer.imap.tasks import safe_reason
 
 _NO_SUBJECT = "(no subject)"
-_MAX_REASON_LEN = 200
 
 
 class ImapError(Exception):
@@ -66,14 +66,6 @@ def _to_message(msg: Any) -> Message:
     )
 
 
-def _safe_reason(exc: BaseException) -> str:
-    """First line of the exception text, truncated. Never includes secrets:
-    only the exception's own message is used, and it is clipped to one line."""
-    text = str(exc).strip()
-    first_line = text.splitlines()[0] if text else exc.__class__.__name__
-    return first_line[:_MAX_REASON_LEN]
-
-
 class ImapClient:
     """Read-only wrapper over an imap-tools mailbox.
 
@@ -97,7 +89,7 @@ class ImapClient:
             box = self._mailbox_factory(self._account)
             box.login(self._account.email, self._account.password)
         except Exception as exc:  # noqa: BLE001 - normalize at the boundary
-            raise ImapError(_safe_reason(exc)) from exc
+            raise ImapError(safe_reason(exc)) from exc
         self._box = box
 
     def _require_box(self) -> Any:
@@ -111,7 +103,7 @@ class ImapClient:
         try:
             names = [f.name for f in box.folder.list()]
         except Exception as exc:  # noqa: BLE001
-            raise ImapError(_safe_reason(exc)) from exc
+            raise ImapError(safe_reason(exc)) from exc
         rest = sorted((n for n in names if n.upper() != "INBOX"), key=str.lower)
         ordered: list[str] = []
         if any(n.upper() == "INBOX" for n in names):
@@ -126,7 +118,7 @@ class ImapClient:
             box.folder.set(folder)
             uids = box.uids(criteria=_build_search(search))
         except Exception as exc:  # noqa: BLE001
-            raise ImapError(_safe_reason(exc)) from exc
+            raise ImapError(safe_reason(exc)) from exc
         return sorted(uids, key=int, reverse=True)
 
     def fetch_headers(self, folder: str, uids: Sequence[str]) -> list[MessageHeader]:
@@ -160,7 +152,7 @@ class ImapClient:
                 )
             )
         except Exception as exc:  # noqa: BLE001
-            raise ImapError(_safe_reason(exc)) from exc
+            raise ImapError(safe_reason(exc)) from exc
 
     def close(self) -> None:
         """Log out of the mailbox if connected. Errors are swallowed."""

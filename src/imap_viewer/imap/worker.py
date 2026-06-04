@@ -7,6 +7,8 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
+from imap_viewer.imap.tasks import safe_reason
+
 
 class ImapWorker(QObject):
     succeeded = Signal(int, object)  # (token, result)
@@ -32,6 +34,6 @@ class _Job(QRunnable):
         try:
             result = self._fn()
         except Exception as exc:  # noqa: BLE001 - report safely, never crash
-            self._failed.emit(self._token, str(exc)[:200] or exc.__class__.__name__)
+            self._failed.emit(self._token, safe_reason(exc))
             return
         self._succeeded.emit(self._token, result)

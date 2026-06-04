@@ -1,4 +1,14 @@
-from imap_viewer.imap.tasks import GenerationGuard
+from imap_viewer.imap.tasks import GenerationGuard, safe_reason
+
+
+def test_safe_reason_is_short_single_line():
+    reason = safe_reason(RuntimeError("bad login\nsecret-trace-line"))
+    assert reason == "bad login"
+    assert len(reason) <= 200
+
+
+def test_safe_reason_collapses_multiline_to_first_line():
+    assert safe_reason(RuntimeError("line1\nline2")) == "line1"
 
 
 def test_current_generation_starts_at_zero():
