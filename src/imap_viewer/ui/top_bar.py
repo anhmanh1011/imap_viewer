@@ -24,6 +24,7 @@ class TopBar(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._accounts: list[Account] = []
+        self._current_email: str | None = None
         self._model = AccountListModel([])
 
         self._combo = QComboBox()
@@ -60,14 +61,20 @@ class TopBar(QWidget):
 
     def set_accounts(self, accounts: list[Account]) -> None:
         self._accounts = list(accounts)
+        self._current_email = None
         self._model = AccountListModel(self._accounts)
         self._combo.setModel(self._model)
         self._configure_completer()
 
     def select_account_row(self, row: int) -> None:
-        if 0 <= row < len(self._accounts):
-            self._combo.setCurrentIndex(row)
-            self.account_changed.emit(self._accounts[row])
+        if not (0 <= row < len(self._accounts)):
+            return
+        account = self._accounts[row]
+        self._combo.setCurrentIndex(row)
+        if account.email == self._current_email:
+            return  # already the active account -> don't re-emit (dedupes double-fire)
+        self._current_email = account.email
+        self.account_changed.emit(account)
 
     def _on_completer_activated(self, text: str) -> None:
         for row, account in enumerate(self._accounts):
@@ -85,6 +92,9 @@ class TopBar(QWidget):
 
     def folder_count(self) -> int:
         return self._tabs.count()
+
+    def select_folder_index(self, index: int) -> None:
+        self._tabs.setCurrentIndex(index)
 
     def submit_search(self, query: str) -> None:
         self.search_submitted.emit(query.strip())

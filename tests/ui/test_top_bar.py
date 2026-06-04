@@ -16,6 +16,35 @@ def test_emits_account_changed_on_selection(qtbot):
     assert blocker.args[0].email == "bob@yahoo.com"
 
 
+def test_selecting_same_account_twice_emits_once(qtbot):
+    bar = TopBar()
+    qtbot.addWidget(bar)
+    bar.set_accounts([A1, A2])
+    with qtbot.waitSignal(bar.account_changed):
+        bar.select_account_row(1)  # first time -> emits
+    with qtbot.assertNotEmitted(bar.account_changed):
+        bar.select_account_row(1)  # same account again -> no emit
+
+
+def test_switching_then_back_emits_again(qtbot):
+    bar = TopBar()
+    qtbot.addWidget(bar)
+    bar.set_accounts([A1, A2])
+    bar.select_account_row(0)
+    with qtbot.waitSignal(bar.account_changed) as blocker:
+        bar.select_account_row(1)  # changed -> emits
+    assert blocker.args[0].email == "bob@yahoo.com"
+
+
+def test_tab_change_emits_folder_changed(qtbot):
+    bar = TopBar()
+    qtbot.addWidget(bar)
+    bar.set_folders(["INBOX", "Spam"])
+    with qtbot.waitSignal(bar.folder_changed) as blocker:
+        bar.select_folder_index(1)
+    assert blocker.args == ["Spam"]
+
+
 def test_completer_uses_substring_matching(qtbot):
     bar = TopBar()
     qtbot.addWidget(bar)
