@@ -37,3 +37,16 @@ def test_show_images_enables_then_resets_on_next_message(qtbot):
     assert preview.web_settings().testAttribute(QWebEngineSettings.AutoLoadImages) is True
     preview.show_message(MSG_TEXT)  # new message -> images blocked again
     assert preview.web_settings().testAttribute(QWebEngineSettings.AutoLoadImages) is False
+
+
+def test_clear_resets_state(qtbot):
+    preview = MessagePreview()
+    qtbot.addWidget(preview)
+    preview.show_message(MSG_HTML)
+    preview.allow_images()
+    assert preview.web_settings().testAttribute(QWebEngineSettings.AutoLoadImages) is True
+    preview.clear()
+    assert preview.web_settings().testAttribute(QWebEngineSettings.AutoLoadImages) is False
+    # current message is None after clear -> allow_images() is a no-op
+    preview.allow_images()
+    assert preview.web_settings().testAttribute(QWebEngineSettings.AutoLoadImages) is False

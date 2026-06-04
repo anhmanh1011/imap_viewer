@@ -79,4 +79,5 @@ class MessagePreview(QWidget):
     def clear(self) -> None:
         self._current = None
         self._show_images_btn.setEnabled(False)
+        self._view.settings().setAttribute(QWebEngineSettings.AutoLoadImages, False)
         self._view.setHtml("")
