@@ -49,6 +49,7 @@ class MailController(QObject):
         self._search: str | None = None
         self._all_uids: list[str] = []
         self._loaded = 0
+        self._loading_more = False
 
         self.worker.succeeded.connect(self._on_succeeded)
         self.worker.failed.connect(self._on_failed)
@@ -100,6 +101,8 @@ class MailController(QObject):
     def load_more(self) -> None:
         if self._client is None:
             return
+        if self._loading_more:  # one load-more in flight at a time
+            return
         gen = self.generation.current  # same listing, no bump
         client = self._client
         folder = self._folder
@@ -111,13 +114,20 @@ class MailController(QObject):
             return client.fetch_headers(folder, next_uids)
 
         def done(headers):
+            self._loading_more = False
             if not self.generation.is_current(gen):
                 return
             self._loaded += len(headers)
             self.headers_appended.emit(headers)
             self.has_more_changed.emit(self._loaded < len(self._all_uids))
 
-        self._submit(work, done, self._fail_current(gen))
+        def fail(msg):
+            self._loading_more = False
+            if self.generation.is_current(gen):
+                self.error.emit(msg)
+
+        self._loading_more = True
+        self._submit(work, done, fail)
 
     def open_message(self, uid: str) -> None:
         if self._client is None:

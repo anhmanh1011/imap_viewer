@@ -109,6 +109,20 @@ def test_load_more_appends_next_page_and_toggles_has_more(setup, qtbot):
     assert has_more[-1] is False
 
 
+def test_load_more_twice_before_completion_does_not_duplicate(setup, qtbot):
+    ctrl, worker = setup
+    appended = []
+    ctrl.headers_appended.connect(lambda hs: appended.append([h.uid for h in hs]))
+    ctrl.select_account(A1)
+    worker.run(0)              # first page ["3","2"], _loaded=2
+    ctrl.load_more()           # submits job for page ["1"]
+    ctrl.load_more()           # second call must be a no-op (in-flight guard)
+    # only one load-more job should have been queued (token 1); token 2 must not exist
+    assert 2 not in worker.jobs
+    worker.run(1)              # completes the single load-more
+    assert appended == [["1"]] # page fetched exactly once, not duplicated
+
+
 def test_open_message_emits_message(setup):
     ctrl, worker = setup
     got = []
