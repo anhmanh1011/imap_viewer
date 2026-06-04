@@ -51,11 +51,14 @@ class MainWindow(QMainWindow):
         self.top_bar.search_submitted.connect(c.search)
         self.mail_list.uid_selected.connect(c.open_message)
         self.mail_list.load_more_requested.connect(c.load_more)
+        self.mail_list.reload_requested.connect(c.reload)
         # clear the search box when switching account/folder
         self.top_bar.account_changed.connect(lambda *_: self.top_bar.clear_search())
         self.top_bar.folder_changed.connect(lambda *_: self.top_bar.clear_search())
         # controller -> view
         c.folders_ready.connect(self.top_bar.set_folders)
+        # an account is connected once folders arrive -> allow manual refresh
+        c.folders_ready.connect(lambda *_: self.mail_list.set_reload_enabled(True))
         c.listing_ready.connect(self._reset_list)
         c.headers_appended.connect(self.mail_list.list_model.append_headers)
         c.message_ready.connect(self.preview.show_message)

@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
-from PySide6.QtWidgets import QListView, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QListView,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from imap_viewer.imap.messages import MessageHeader
 
@@ -50,6 +56,7 @@ class MailListModel(QAbstractListModel):
 class MailListView(QWidget):
     uid_selected = Signal(str)
     load_more_requested = Signal()
+    reload_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -58,12 +65,22 @@ class MailListView(QWidget):
         self._list.setModel(self._model)
         self._list.clicked.connect(self._on_clicked)
 
+        self._reload_btn = QPushButton("⟳ Tải lại")
+        self._reload_btn.setEnabled(False)
+        self._reload_btn.clicked.connect(self.reload_requested)
+
         self._more_btn = QPushButton("Tải thêm")
         self._more_btn.setEnabled(False)
         self._more_btn.clicked.connect(self.load_more_requested)
 
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(self._reload_btn)
+        header.addStretch(1)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(header)
         layout.addWidget(self._list, 1)
         layout.addWidget(self._more_btn)
 
@@ -79,6 +96,15 @@ class MailListView(QWidget):
 
     def click_load_more(self) -> None:
         self._more_btn.click()
+
+    def set_reload_enabled(self, enabled: bool) -> None:
+        self._reload_btn.setEnabled(enabled)
+
+    def reload_enabled(self) -> bool:
+        return self._reload_btn.isEnabled()
+
+    def click_reload(self) -> None:
+        self._reload_btn.click()
 
     def _on_clicked(self, index: QModelIndex) -> None:
         self.uid_selected.emit(self._model.uid_at(index.row()))

@@ -48,6 +48,29 @@ def test_set_load_more_enabled_toggles_button(qtbot):
     assert view.load_more_enabled() is True
 
 
+def test_reload_disabled_by_default(qtbot):
+    view = MailListView()
+    qtbot.addWidget(view)
+    assert view.reload_enabled() is False
+
+
+def test_set_reload_enabled_toggles_button(qtbot):
+    view = MailListView()
+    qtbot.addWidget(view)
+    view.set_reload_enabled(True)
+    assert view.reload_enabled() is True
+    view.set_reload_enabled(False)
+    assert view.reload_enabled() is False
+
+
+def test_view_emits_reload_when_button_clicked(qtbot):
+    view = MailListView()
+    qtbot.addWidget(view)
+    view.set_reload_enabled(True)
+    with qtbot.waitSignal(view.reload_requested):
+        view.click_reload()  # test helper triggers the button
+
+
 def test_data_displayrole_marks_unread_and_seen(qtbot):
     model = MailListModel()
     model.append_headers([H1, H2])

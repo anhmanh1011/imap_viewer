@@ -124,6 +124,45 @@ def test_load_more_twice_before_completion_does_not_duplicate(setup, qtbot):
     assert appended == [["1"]] # page fetched exactly once, not duplicated
 
 
+def test_reload_refetches_current_listing(setup):
+    ctrl, worker = setup
+    listings = []
+    ctrl.listing_ready.connect(lambda hs: listings.append([h.uid for h in hs]))
+    ctrl.select_account(A1)
+    worker.run(0)              # initial listing ["3","2"]
+    ctrl.reload()             # explicit refresh, same folder + search
+    worker.run(1)
+    assert listings == [["3", "2"], ["3", "2"]]  # listing re-emitted from page 0
+
+
+def test_reload_preserves_folder_and_search(setup):
+    ctrl, worker = setup
+    seen = []
+
+    class RecordingClient(FakeClient):
+        def list_uids(self, folder, search=None):
+            seen.append((folder, search))
+            return ["3", "2", "1"]
+
+    ctrl._factory = RecordingClient
+    ctrl.select_account(A1)
+    worker.run(0)
+    ctrl.change_folder("Spam")
+    worker.run(1)
+    ctrl.search("hello")
+    worker.run(2)
+    seen.clear()
+    ctrl.reload()
+    worker.run(3)
+    assert seen == [("Spam", "hello")]  # reload keeps current folder + query
+
+
+def test_reload_without_client_is_noop(setup):
+    ctrl, worker = setup
+    ctrl.reload()  # no account selected yet
+    assert worker.jobs == {}
+
+
 def test_open_message_emits_message(setup):
     ctrl, worker = setup
     got = []

@@ -51,3 +51,21 @@ def test_account_switch_clears_search_box(window):
     w.top_bar.set_search_text("otp")
     w.top_bar.select_account_row(0)
     assert w.top_bar.search_text() == ""
+
+
+def test_reload_button_enabled_after_connect(window):
+    w, worker = window
+    assert w.mail_list.reload_enabled() is False  # disabled until connected
+    w.top_bar.select_account_row(0)
+    worker.run(0)
+    assert w.mail_list.reload_enabled() is True
+
+
+def test_reload_button_refetches_listing(window):
+    w, worker = window
+    w.top_bar.select_account_row(0)
+    worker.run(0)
+    assert w.mail_list.list_model.rowCount() == 2
+    w.mail_list.click_reload()
+    worker.run(1)
+    assert w.mail_list.list_model.rowCount() == 2  # refreshed, not duplicated

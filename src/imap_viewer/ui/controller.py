@@ -134,6 +134,10 @@ class MailController(QObject):
         self._loading_more = True
         self._submit(work, done, fail)
 
+    def reload(self) -> None:
+        """Re-fetch the current folder+search listing (explicit refresh)."""
+        self._reload_listing()
+
     def open_message(self, uid: str) -> None:
         if self._client is None:
             return
