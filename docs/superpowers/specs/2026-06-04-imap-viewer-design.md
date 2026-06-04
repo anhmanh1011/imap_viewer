@@ -20,7 +20,7 @@ mail:pass:imapserver:port
 
 - The password may itself contain `:`. The parser therefore splits **from the end**: the last `:`-separated token is `port`, the second-to-last is `imapserver`, the first is `mail`, and everything in between is `pass`. Concretely: `email = tokens[0]`, `port = tokens[-1]`, `server = tokens[-2]`, `password = ":".join(tokens[1:-2])`.
 - Blank lines and lines that fail validation (fewer than 4 tokens, non-numeric port, empty email/server) are skipped. The app reports a summary: "loaded X accounts, Y lines skipped" and which line numbers were skipped.
-- Port determines transport: `993` → implicit TLS/SSL; `143` → STARTTLS. Other ports default to: `993`-style SSL unless explicitly `143`.
+- Port determines transport. Canonical rule: `use_ssl = (port != 143)` — i.e. `143` → STARTTLS, every other port (including `993`) → implicit TLS/SSL. Parser tests must include a non-993/non-143 port to lock this in.
 - Duplicate emails are de-duplicated (first occurrence wins); the count of duplicates removed is reported.
 
 ## 3. UI design
@@ -71,7 +71,7 @@ class Account:
     use_ssl: bool   # True for 993, False (STARTTLS) for 143
 ```
 
-**Library choice:** use **`imap-tools`** (a maintained wrapper over `imaplib`) for clean envelope/MIME/charset parsing and search. `QWebEngineView` for HTML rendering. Fallback to stdlib `imaplib` if a dependency constraint requires it.
+**Library choice:** use **`imap-tools`** (a maintained wrapper over `imaplib`) for clean envelope/MIME/charset parsing and search — committed as the single IMAP dependency for this plan (no stdlib `imaplib` fallback path, to avoid doubling the client surface). `QWebEngineView` for HTML rendering.
 
 ## 5. Data flow
 
@@ -79,10 +79,12 @@ class Account:
 2. **Select account** → worker connects + logs in → lists folders → opens INBOX → fetches the most recent N headers → populates the left column. Status dot updates (connecting → green/red).
 3. **Select message** → worker fetches the full message using `BODY.PEEK[...]` so the `\Seen` flag is **not** set (true read-only, non-intrusive) → renders in the preview pane.
 4. **Switch folder** (tab) → fetch that folder's recent headers.
-5. **Search** → IMAP `SEARCH` in the current folder (by from / subject / body / date) → populate the left column with results.
+5. **Search** → IMAP `SEARCH` in the current folder (by from / subject / body / date) → populate the left column with results. "Load more" paginates search results the same way as a normal listing. Switching folders or accounts clears the active search and returns to the default recent-headers view.
 6. **Load more** at the end of the list → fetch the next page of headers.
 
-Rapidly switching accounts cancels the previous in-flight task (or ignores its late result) so the UI always reflects the current selection.
+**Pagination strategy:** list/search results are ordered by UID descending; each page fetches the next window of UIDs below the lowest one already shown. New mail arriving mid-session is picked up on an explicit refresh, not auto-inserted, so paging stays stable.
+
+**Cancellation:** each account/folder/search selection is tagged with a monotonically increasing generation token. The worker attaches the token to its results; the UI ignores any result whose token is not the current one. This is race-safe with a single worker thread and avoids hard task cancellation.
 
 ## 6. Error handling
 
@@ -113,6 +115,7 @@ Rapidly switching accounts cancels the previous in-flight task (or ignores its l
 
 - Distributed as a Windows `.exe` via PyInstaller.
 - `pyproject.toml` defines dependencies (`PySide6`, `imap-tools`) and the entry point.
+- **Packaging risk:** bundling `QWebEngineView` with PyInstaller on Windows is heavy and finicky (large binary, extra data files/resources). The implementation plan should allocate explicit time to get a working packaged `.exe`.
 
 ## 10. Open questions / future work
 
