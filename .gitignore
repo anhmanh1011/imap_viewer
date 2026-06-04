@@ -7,3 +7,12 @@ dist/
 *.spec
 .coverage
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+
+# Credential lists (mail:pass:host:port) — NEVER commit. These hold real
+# plaintext passwords, so all .txt files are ignored by default (e.g.
+# mail.txt, sample.txt, accounts.txt). Allow requirements*.txt explicitly.
+*.txt
+!requirements*.txt
